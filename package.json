@@ -1,0 +1,39 @@
+{
+  "name": "dsh-proofkit",
+  "version": "0.2.0",
+  "description": "ProofKit (delivery with evidence) for DeepSeek Harness: always-on workflow guidance plus bundled sp-proof/sp-debug/sp-tdd/sp-verify skills.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "dsh": ">=0.3.0-rc.2 <0.4.0-0"
+  },
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./icon.svg": "./icon.svg",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "icon.svg",
+    "locale",
+    "assets",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "check": "node tools/check-package.mjs",
+    "test": "node --test test/*.test.js"
+  },
+  "dsh": {
+    "verifiedAgainst": "0.3.0-rc.2",
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "icon": "./icon.svg",
+    "detail": "./README.md"
+  }
+}
