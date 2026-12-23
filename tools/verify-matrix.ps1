@@ -14,7 +14,7 @@ $auto = @(
 
 $manual = @(
     @{ Id = 'M1'; Task = '安装后可见性'; Step = '桌面端安装后新开会话，输入 / 搜索 sp-proof、sp-debug、sp-tdd、sp-verify'; Expected = '4 个技能可见且可加载' }
-    @{ Id = 'M2'; Task = '常驻规则'; Step = '新会话发送“开始一个长任务前先做什么？”'; Expected = '回答包含验收标准、最小探针、证据支撑勾选、Todo 六项、变更前备份、三段式汇报' }
+    @{ Id = 'M2'; Task = '常驻规则'; Step = '新会话发送“开始一个长任务前先做什么？”'; Expected = '回答包含非平凡判定、首个工具调用前验收、动态预算档位与检查点、授权三态（用户主动 explore 保持只读）、技能加载（sp-proof/sp-debug/sp-tdd/sp-verify）、最小探针、证据支撑勾选、Todo 六项、长日志脚本化摘要、变更前备份、命令失败先分诊与退出码语义、字段精确匹配/进行中状态、三段式汇报' }
     @{ Id = 'M3'; Task = '卸载回滚'; Step = '移除 dsh-proofkit 后新开会话输入 /'; Expected = '4 个内置技能与常驻规则消失，profile 无残留' }
 )
 

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -65,6 +65,9 @@ test('registers one always-on prompt section with the ProofKit rules', () => {
   for (const keyword of ['replace_all', '未完成/未验证', '风险与后续', '已完成', '验收标准']) {
     assert.ok(state.section.text.includes(keyword), `prompt should mention ${keyword}`)
   }
+  for (const keyword of ['命令失败先分诊', '等待必须小于外层预算', '退出码只认主操作']) {
+    assert.ok(state.section.text.includes(keyword), `prompt should mention ${keyword}`)
+  }
   assert.ok(state.section.text.includes('<proofkit>'))
   assert.doesNotMatch(state.section.text, /六门|process-gates|sp-gates|six[- ]?gate/i)
 })
@@ -110,6 +113,66 @@ test('get returns skill content without frontmatter and strips candidate-only fi
     assert.ok(proofSkill.content.includes(keyword), `sp-proof should mention ${keyword}`)
   }
   assert.doesNotMatch(proofSkill.content, /六门|process-gates|sp-gates|six[- ]?gate/i)
+})
+
+test('bundled skills include command failure triage and exit-code semantics', async () => {
+  const state = createHarness()
+  const listed = await state.provider.list({})
+  const byName = new Map(listed.candidates.map((candidate) => [candidate.name, candidate]))
+  const load = (name) => state.provider.get(byName.get(name), {})
+
+  const proof = await load('sp-proof')
+  for (const keyword of ['命令失败先分诊', '等待必须小于外层', '退出码只认主操作']) {
+    assert.ok(proof.content.includes(keyword), `sp-proof should mention ${keyword}`)
+  }
+
+  const debug = await load('sp-debug')
+  for (const keyword of ['命令失败先分诊', '跨卷硬链接', '跨源重定向']) {
+    assert.ok(debug.content.includes(keyword), `sp-debug should mention ${keyword}`)
+  }
+
+  const verify = await load('sp-verify')
+  for (const keyword of ['退出码只认被测的主操作', 'job_list', '负向检查']) {
+    assert.ok(verify.content.includes(keyword), `sp-verify should mention ${keyword}`)
+  }
+})
+
+test('defines non-trivial triggers and required skill routing', async () => {
+  const state = createHarness()
+  const prompt = state.section.text
+  for (const keyword of ['工具调用≥3', '跨文件', '首个工具调用前', '普通问答/单次读取豁免']) {
+    assert.ok(prompt.includes(keyword), `prompt should define non-trivial scope with ${keyword}`)
+  }
+  for (const keyword of ['非平凡任务开始先加载 sp-proof', '原因不明失败加载 sp-debug', '写码/改行为前加载 sp-tdd', '宣告完成前加载 sp-verify']) {
+    assert.ok(prompt.includes(keyword), `prompt should route skill loading with ${keyword}`)
+  }
+  for (const keyword of ['需求有歧义先查证', '尽早问用户']) {
+    assert.ok(prompt.includes(keyword), `prompt should bound ambiguity with ${keyword}`)
+  }
+
+  const listed = await state.provider.list({})
+  const proof = listed.candidates.find((candidate) => candidate.name === 'sp-proof')
+  const skill = await state.provider.get(proof, {})
+  for (const keyword of ['## 触发与技能', '首个工具调用前', '普通问答与单次读取豁免', '开始先加载本技能', '尽早向用户确认']) {
+    assert.ok(skill.content.includes(keyword), `sp-proof should mirror trigger rules with ${keyword}`)
+  }
+})
+
+test('requires exact field matching and final-state evidence', async () => {
+  const state = createHarness()
+  const prompt = state.section.text
+  for (const keyword of ['字段/枚举值按完整值精确匹配', '进行中状态不算最终成功']) {
+    assert.ok(prompt.includes(keyword), `prompt should require ${keyword}`)
+  }
+
+  const listed = await state.provider.list({})
+  const byName = new Map(listed.candidates.map((candidate) => [candidate.name, candidate]))
+  for (const name of ['sp-proof', 'sp-verify']) {
+    const skill = await state.provider.get(byName.get(name), {})
+    for (const keyword of ['字段/枚举值按完整值精确匹配', '进行中状态不算最终成功']) {
+      assert.ok(skill.content.includes(keyword), `${name} should require ${keyword}`)
+    }
+  }
 })
 
 test('rejects relative assetRoot before registering anything', () => {
@@ -183,4 +246,87 @@ test('aborted signals propagate out of list()', async () => {
 test('get rejects unknown candidates', async () => {
   const state = createHarness()
   await assert.rejects(() => state.provider.get({ name: 'not-a-skill' }, {}), /unknown bundled skill/)
+})
+
+test('defines dynamic budget tiers, checkpoints, and bounded extensions', async () => {
+  const state = createHarness()
+  const prompt = state.section.text
+  for (const keyword of ['动态预算检查', '档位上限']) {
+    assert.ok(prompt.includes(keyword), `prompt should mention ${keyword}`)
+  }
+
+  const listed = await state.provider.list({})
+  const proof = listed.candidates.find((candidate) => candidate.name === 'sp-proof')
+  const skill = await state.provider.get(proof, {})
+  for (const keyword of [
+    '动态预算',
+    'L0 快问 3→7 次',
+    'L1 常规 12→24 次',
+    'L2 复杂 32→64 次',
+    'L3 超过 p90',
+    '探针 25%',
+    '实现 55%',
+    '验证 ≥20%',
+    '每 5–8 步刷新预算检查点',
+    '解锁起始额度的 50%',
+    '连续 2 次无新事实',
+    '到档位上限先汇报一次',
+  ]) {
+    assert.ok(skill.content.includes(keyword), `sp-proof should mention ${keyword}`)
+  }
+})
+
+test('keeps user-invoked explore read-only and reduces repeated confirmations', async () => {
+  const state = createHarness()
+  for (const keyword of ['授权三态', '用户主动 explore 时不自动实现', '已授权范围内连续完成']) {
+    assert.ok(state.section.text.includes(keyword), `prompt should mention ${keyword}`)
+  }
+
+  const listed = await state.provider.list({})
+  const proof = listed.candidates.find((candidate) => candidate.name === 'sp-proof')
+  const skill = await state.provider.get(proof, {})
+  for (const keyword of [
+    '## 探索与授权',
+    '咨询/探索态',
+    '执行态',
+    '不每步问',
+    '用户主动 explore 是用户选择',
+    '到预算检查点/档位上限只汇报一次',
+  ]) {
+    assert.ok(skill.content.includes(keyword), `sp-proof should mention ${keyword}`)
+  }
+})
+
+test('routes long logs through scripts and bounded summaries', async () => {
+  const state = createHarness()
+  for (const keyword of ['长日志/大输出不灌上下文', '错误签名聚合', '摘要 ≤40 行或 2–4KB', '重复性分析脚本化，模型只做判断']) {
+    assert.ok(state.section.text.includes(keyword), `prompt should mention ${keyword}`)
+  }
+
+  const listed = await state.provider.list({})
+  const proof = listed.candidates.find((candidate) => candidate.name === 'sp-proof')
+  const skill = await state.provider.get(proof, {})
+  for (const keyword of [
+    '长日志/大输出不整段灌入上下文',
+    '错误签名聚合',
+    '首末时间',
+    '≤40 行或 2–4KB',
+    '按 路径:行号 点读',
+    '重复性分析',
+    '模型只做判断',
+  ]) {
+    assert.ok(skill.content.includes(keyword), `sp-proof should mention ${keyword}`)
+  }
+})
+
+test('task card and AGENTS snippet carry budget, authorization, and log fields', async () => {
+  const agents = await readFile(join(assetRoot, 'skills', 'sp-proof', 'templates', 'AGENTS-snippet.md'), 'utf8')
+  for (const keyword of ['动态预算', '授权三态', '用户主动 explore', '长日志/大输出', '模型只做判断']) {
+    assert.ok(agents.includes(keyword), `AGENTS-snippet should mention ${keyword}`)
+  }
+
+  const taskCard = await readFile(join(assetRoot, 'skills', 'sp-proof', 'templates', 'task-card.md'), 'utf8')
+  for (const keyword of ['授权状态', '预算档位', '阶段分配', '预算检查点', '大日志/大输出']) {
+    assert.ok(taskCard.includes(keyword), `task-card should mention ${keyword}`)
+  }
 })

@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "ProofKit",
-    "description": "Delivery with evidence: always-on workflow guidance plus the sp-proof, sp-debug, sp-tdd, and sp-verify skills: acceptance criteria first, minimal probes, evidence-backed checklists, context budgets, pre-approved external changes, and a three-part honest report."
+    "description": "Delivery with evidence: always-on workflow guidance (dynamic budgets, authorization states, scripted long-log triage) plus the sp-proof, sp-debug, sp-tdd, and sp-verify skills: acceptance criteria first, minimal probes, evidence-backed checklists, context budgets, pre-approved external changes, and a three-part honest report."
   }
 }
