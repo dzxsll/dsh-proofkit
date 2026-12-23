@@ -138,7 +138,7 @@ for (const skillName of SKILL_NAMES) {
   check(!match[2].includes('\uFFFD'), `skills/${skillName}/SKILL.md text contains replacement characters`)
 }
 
-for (const template of ['task-card.md', 'AGENTS-snippet.md', 'verify-matrix.ps1']) {
+for (const template of ['task-card.md', 'handoff.md', 'AGENTS-snippet.md', 'verify-matrix.ps1']) {
   const templatePath = join(root, 'assets', 'skills', 'sp-proof', 'templates', template)
   check(await exists(templatePath), `missing sp-proof template: ${template}`)
 }
@@ -162,6 +162,7 @@ const readme = await readFile(join(root, 'README.md'), 'utf8')
 check(readme.includes('dsh plugin'), 'README should document the CLI install path')
 check(readme.includes('Add plugin'), 'README should document the desktop plugin page install path')
 check(readme.includes('未') && (readme.includes('验证') || readme.includes('限制')), 'README must document what is not verified')
+check(readme.includes(`dsh-proofkit-${manifest.version}.tgz`), 'README must reference the current package tarball version')
 
 const legacyPattern = /(process-gates|sp-gates|六门|six[- ]?gate)/i
 const legacyFiles = [

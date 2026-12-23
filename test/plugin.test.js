@@ -330,3 +330,88 @@ test('task card and AGENTS snippet carry budget, authorization, and log fields',
     assert.ok(taskCard.includes(keyword), `task-card should mention ${keyword}`)
   }
 })
+
+test('defines four task types, session handoff, and input fallback in prompt and sp-proof', async () => {
+  const state = createHarness()
+  const prompt = state.section.text
+  for (const keyword of [
+    '任务分四类（实现/排障/方案/合并）',
+    '交接包开场',
+    '同任务短跟进',
+    '输入兜底',
+    '重复消息只处理一次',
+    '“检查实现”',
+  ]) {
+    assert.ok(prompt.includes(keyword), `prompt should mention ${keyword}`)
+  }
+
+  const listed = await state.provider.list({})
+  const proof = listed.candidates.find((candidate) => candidate.name === 'sp-proof')
+  const skill = await state.provider.get(proof, {})
+  for (const keyword of [
+    '## 任务类型与完成标准',
+    '## 会话切换与交接',
+    '## 输入兜底',
+    '## 本地现场约束',
+    '## 仓库最小配置',
+    '## 效果指标',
+    '已尝试但失败的做法',
+    '交接包',
+  ]) {
+    assert.ok(skill.content.includes(keyword), `sp-proof should mention ${keyword}`)
+  }
+
+  const handoff = await readFile(join(assetRoot, 'skills', 'sp-proof', 'templates', 'handoff.md'), 'utf8')
+  for (const keyword of [
+    '任务类型（实现 / 排障 / 方案 / 合并）',
+    '工作区',
+    '当前分支',
+    '任务记录路径',
+    '已确认结论',
+    '已尝试但失败的做法',
+    '约束与禁止事项',
+    '未决问题',
+    '下一步',
+  ]) {
+    assert.ok(handoff.includes(keyword), `handoff template should mention ${keyword}`)
+  }
+})
+
+test('conditions TDD on testable behavior and keeps a fallback path', async () => {
+  const state = createHarness()
+  const listed = await state.provider.list({})
+  const tdd = await state.provider.get(listed.candidates.find((candidate) => candidate.name === 'sp-tdd'), {})
+  for (const keyword of [
+    '能自动化验证的行为变更',
+    '先有失败测试',
+    '遗留代码、合并冲突、恢复编译',
+    '特征测试',
+    '冒烟验证',
+    '任务记录中写明',
+    '禁止无验证宣称完成',
+    '## 替代路径',
+  ]) {
+    assert.ok(tdd.content.includes(keyword), `sp-tdd should mention ${keyword}`)
+  }
+  assert.doesNotMatch(tdd.content, /删掉重来/)
+})
+
+test('covers “检查实现” in sp-verify and session fields in templates', async () => {
+  const state = createHarness()
+  const listed = await state.provider.list({})
+  const byName = new Map(listed.candidates.map((candidate) => [candidate.name, candidate]))
+  const verify = await state.provider.get(byName.get('sp-verify'), {})
+  for (const keyword of ['“检查实现”', '任务记录', '通过项', '缺口']) {
+    assert.ok(verify.content.includes(keyword), `sp-verify should mention ${keyword}`)
+  }
+
+  const agents = await readFile(join(assetRoot, 'skills', 'sp-proof', 'templates', 'AGENTS-snippet.md'), 'utf8')
+  for (const keyword of ['任务与会话', '任务分四类', '交接包', '输入兜底', '仓库最小配置与现场']) {
+    assert.ok(agents.includes(keyword), `AGENTS-snippet should mention ${keyword}`)
+  }
+
+  const taskCard = await readFile(join(assetRoot, 'skills', 'sp-proof', 'templates', 'task-card.md'), 'utf8')
+  for (const keyword of ['任务类型', '工作区 / 当前分支', '任务记录路径', '会话（继续当前 / 新开；交接包路径）']) {
+    assert.ok(taskCard.includes(keyword), `task-card should mention ${keyword}`)
+  }
+})
